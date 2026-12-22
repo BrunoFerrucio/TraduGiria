@@ -2,6 +2,7 @@ import { MongoClient, type Db, type Document } from 'mongodb'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { phraseKey } from '../../../packages/contracts/src/memory.js'
 import { env, production, dayMs, root } from './config.js'
 import { digest, Fault } from './guard.js'
 import {
@@ -14,14 +15,14 @@ import {
 } from '../../../packages/contracts/src/index.js'
 type Doc = Document & { _id: string }
 export const collection = (db: Db, key: string) => db.collection<Doc>(key)
-export async function connect(uri = env.MONGODB_URI, testingAI = false) {
+export async function connect(uri = env.MONGODB_URI) {
   let closeLocal = async () => {}
   if (!uri) {
     if (production) throw Error('Configure MONGODB_URI em produção.')
     const { MongoMemoryServer } = await import('mongodb-memory-server-core')
-    const dbPath =
-      testingAI || env.AI_ENABLED === 'true' ? resolve(root, '.cache/mongo') : undefined
-    if (dbPath) await mkdir(dbPath, { recursive: true, mode: 0o700 })
+    // As gírias do painel e o orçamento da IA sobrevivem a uma reinicialização.
+    const dbPath = resolve(root, '.cache/mongo')
+    await mkdir(dbPath, { recursive: true, mode: 0o700 })
     const tmp = await MongoMemoryServer.create({
       instance: { ip: '127.0.0.1', dbPath, storageEngine: 'wiredTiger' },
     })
@@ -29,11 +30,7 @@ export async function connect(uri = env.MONGODB_URI, testingAI = false) {
     closeLocal = async () => {
       await tmp.stop()
     }
-    console.info(
-      dbPath
-        ? 'MongoDB local em .cache/mongo'
-        : 'MongoDB temporário de desenvolvimento. Dados removidos ao encerrar.',
-    )
+    console.info('MongoDB local em .cache/mongo')
   }
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000, maxPoolSize: 12 })
   const db = client.db(env.MONGODB_DB || 'tradugiria')
@@ -41,8 +38,11 @@ export async function connect(uri = env.MONGODB_URI, testingAI = false) {
   await Promise.all([
     db.collection('answers').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection('answers').createIndex({ version: 1 }),
+    db.collection('answers').createIndex({ termKey: 1 }),
     db.collection('votes').createIndex({ version: 1, voter: 1 }, { unique: true }),
     db.collection('votes').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection('suggestions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection('suggestions').createIndex({ key: 1 }),
     db.collection('limits').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ])
   return {
@@ -116,7 +116,7 @@ export async function remember(db: Db, q: Query, result: Result): Promise<Result
       version,
       createdAt: new Date(),
       expiresAt: new Date(Date.now() + (answer.uncertain ? 7 : 180) * dayMs),
-      ...(single && !answer.uncertain ? { term: q.text } : {}),
+      ...(single && !answer.uncertain ? { term: q.text, termKey: phraseKey(q.text) } : {}),
     },
     { upsert: true },
   )

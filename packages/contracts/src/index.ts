@@ -104,4 +104,50 @@ export type Entry = {
   variants: string[]
   source?: 'ai'
 }
+// Um verbete completo, como aparece no painel. UF “BR” vale para o Brasil todo.
+export type Term = {
+  uf: string
+  term: string
+  equivalent: string
+  definition: string
+  example: string
+  variants: string[]
+  other: string
+  targets: Record<string, string>
+}
+export type Managed = Term & {
+  id: string
+  version: string
+  mine: boolean
+  edited: boolean
+  hidden: boolean
+}
+export type Pending = {
+  key: string
+  term: string
+  uf: string
+  equivalent: string
+  definition: string
+  other: string
+  contested: boolean
+}
+export type Verdict = 'certa' | 'duvidosa' | 'errada'
+export type Check = {
+  verdict: Verdict
+  reason: string
+  source: string
+  better: string
+  definition: string
+}
+export type Suggestion = {
+  id: string
+  entry: Term
+  note: string
+  // Gíria do dicionário que a sugestão corrige.
+  fixes?: string
+  origin: 'site' | 'pesquisa'
+  sources: string[]
+  count: number
+  check?: Check
+}
 export const initial: Query = { text: '', from: 'auto', to: 'SP', fromDetail: '', toDetail: '' }

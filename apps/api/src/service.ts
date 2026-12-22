@@ -11,13 +11,13 @@ import { collection, judge, keyOf, limited, remember, stored } from './store.js'
 import { reviewed } from './lessons.js'
 import type { Translator } from './ai.js'
 import { guard, shared, Fault } from './guard.js'
-import { lookup, suggestion, partial } from './lexicon.js'
+import { lookup, managed, suggestion, partial } from './lexicon.js'
 import { dayMs } from './config.js'
 
-const unknown = (q: Query): Answer => ({
+export const unknown = (q: Pick<Query, 'from'>): Answer => ({
   translation: 'Ainda não conheço essa expressão.',
   explanation:
-    'Prefiro não adivinhar. Tente a frase completa ou, se você souber o sentido, clique em Ensinar.',
+    'Prefiro não adivinhar. Tente a frase completa ou, se você souber o sentido, clique em Sugerir.',
   uncertain: true,
   origin: q.from,
   meanings: [],
@@ -73,6 +73,8 @@ export function service(db: Db, ai?: Translator) {
       if (!containsExpression(q.text, hint.text))
         throw new Fault(400, 'O exemplo não corresponde à frase.')
     }
+    const own = managed(q)
+    if (own) return { ...own, source: 'dictionary' }
     const lesson = reviewed(q)
     if (lesson) return lesson
     // Uma referência pessoal nunca participa da fila ou da memória públicas.

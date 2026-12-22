@@ -1,6 +1,6 @@
 import { Legal } from './Legal'
 import { createRoot } from 'react-dom/client'
-import { useState, useRef, useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -19,6 +19,7 @@ import {
   Trash2,
   Search,
   Lightbulb,
+  MessageSquarePlus,
   ArrowLeft,
   Sparkles,
   LoaderCircle,
@@ -44,7 +45,10 @@ import { recall, sameLesson } from '../../../packages/contracts/src/memory.js'
 import { api, read, write, prepend, keyOf, type Item } from './client'
 import { Region } from './Region'
 import { Teach } from './Teach'
+import { Suggest, type Draft } from './Suggest'
 
+// O painel só é baixado por quem abre /admin.
+const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })))
 const examples = ['Afude', 'Pechada', 'Uai', 'Bah, que lugar tri!']
 type Page = 'Tradutor' | 'Dicionário' | 'Histórico' | 'Favoritos'
 const tabs = [
@@ -91,6 +95,7 @@ function App() {
     [favs, setFavs] = useState(() => read<Item[]>('favs', []))
   const [lessons, setLessons] = useState(() => read<Lesson[]>('lessons', []))
   const [teaching, setTeaching] = useState(false)
+  const [suggesting, setSuggesting] = useState<Draft>()
   const [keep, setKeep] = useState(() => read('keep', true)),
     [search, setSearch] = useState('')
   const [toast, notify] = useState(''),
@@ -264,7 +269,9 @@ function App() {
       if (controller.current === selected) setVoted(positive)
       write('vote.' + result.version, positive)
       info(
-        positive ? 'Obrigado pela avaliação!' : 'Obrigado! Se souber o sentido, clique em Ensinar.',
+        positive
+          ? 'Obrigado pela avaliação!'
+          : 'Obrigado! Se souber o sentido, clique em Sugerir correção.',
       )
     } catch (e) {
       info((e as Error).message)
@@ -515,6 +522,24 @@ function App() {
                     <b>{m.term}</b> · {m.definition}
                   </p>
                 ))}
+                {result.source !== 'personal' && (
+                  <button
+                    className="link suggest-link"
+                    onClick={() => {
+                      const unknown = result.source === 'suggestion' && !result.correction
+                      setSuggesting({
+                        term: (result.meanings[0]?.term ?? q.text).slice(0, 80),
+                        uf: regions.get(q.from)?.uf ?? regions.get(result.origin)?.uf ?? '',
+                        current: unknown ? undefined : result.translation,
+                      })
+                    }}
+                  >
+                    <MessageSquarePlus size={17} />
+                    {result.source === 'suggestion' && !result.correction
+                      ? 'Sugerir o que significa'
+                      : 'Sugerir correção'}
+                  </button>
+                )}
                 {result.alternatives.length > 0 && (
                   <>
                     <h3>Outras interpretações</h3>
@@ -588,6 +613,11 @@ function App() {
                   </button>
                 )}
               </div>
+              {page === 'Dicionário' && (
+                <button className="link" onClick={() => setSuggesting({ term: search, uf: '' })}>
+                  <MessageSquarePlus size={17} /> Sugerir gíria
+                </button>
+              )}
               {page === 'Histórico' && (
                 <>
                   <label>
@@ -698,6 +728,7 @@ function App() {
           <Globe2 size={15} /> Português brasileiro
         </span>
         <div>
+          <button onClick={() => setSuggesting({ term: '', uf: '' })}>Sugerir gíria</button>
           <a href="/privacidade">Política de Privacidade</a>
           <a href="/termos-de-uso">Termos de Uso</a>
         </div>
@@ -705,6 +736,7 @@ function App() {
       {teaching && (
         <Teach q={q} lessons={lessons} change={changeLessons} close={() => setTeaching(false)} />
       )}
+      {suggesting && <Suggest draft={suggesting} close={() => setSuggesting(undefined)} />}
       {toast && (
         <div className="toast" role="status">
           {toast}
@@ -714,7 +746,11 @@ function App() {
   )
 }
 createRoot(document.getElementById('root')!).render(
-  ['/privacidade', '/termos-de-uso'].includes(location.pathname.replace(/\/$/, '')) ? (
+  location.pathname.replace(/\/$/, '') === '/admin' ? (
+    <Suspense>
+      <Admin />
+    </Suspense>
+  ) : ['/privacidade', '/termos-de-uso'].includes(location.pathname.replace(/\/$/, '')) ? (
     <Legal privacy={location.pathname.startsWith('/privacidade')} />
   ) : (
     <App />

@@ -4,6 +4,7 @@ import {
   type Query,
   type Answer,
   type Entry,
+  type Term,
 } from '../../../packages/contracts/src/index.js'
 import {
   containsExpression,
@@ -314,7 +315,7 @@ const others: Record<string, string> = {
   Arretado: 'Pode indicar que uma pessoa está brava.',
 }
 for (const s of base) s.other = others[s.term]
-export const seeds: Seed[] = [
+const project: Seed[] = [
   ...base,
   ...rows.map(([uf, name, equivalent, definition, example, variants, other]) => ({
     ...term(uf, name, equivalent, definition, example, {}, variants),
@@ -322,19 +323,38 @@ export const seeds: Seed[] = [
   })),
 ]
 export const normalized = phraseKey
-const forms = (s: Seed) => [s.term, ...s.variants]
-// Uma mesma palavra pode ter um verbete por estado.
-const index = new Map<string, Seed[]>()
-for (const s of seeds)
-  for (const form of forms(s))
-    index.set(normalized(form), [...(index.get(normalized(form)) ?? []), s])
+type Entries = (Term & { mine?: boolean })[]
+export const forms = (s: { term: string; variants: string[] }) => [s.term, ...s.variants]
+// Verbetes que vêm com o projeto. O painel guarda no banco só o que muda em relação a eles.
+export const seeds: (Term & { id: string })[] = project.map((s) => ({
+  ...s,
+  other: s.other ?? '',
+  id: s.uf + ':' + normalized(s.term),
+}))
+
+// O dicionário em uso fica em memória. Uma mesma palavra pode ter um verbete por estado.
+let entries: Entries = []
+let index = new Map<string, Entries>()
+export function use(list: Entries) {
+  entries = list
+  index = new Map()
+  for (const s of list)
+    for (const form of forms(s)) {
+      const key = normalized(form)
+      const same = index.get(key) ?? []
+      // Um verbete do painel vem antes dos que já existiam.
+      index.set(key, s.mine ? [s, ...same] : [...same, s])
+    }
+}
+export const current = () => entries
+use(seeds)
 
 // “O que significa peixada?” é uma busca por “peixada”.
 const question =
   /^(?:(?:o )?que (?:e|significa|quer dizer)|(?:qual )?(?:e )?o significado d[aeo]|significado d[aeo]|giria) (?:(?:um|uma|a|o|giria|palavra|expressao) )*/
 const subject = (text: string) => normalized(normalized(text).replace(question, ''))
 
-function find(q: Query): Seed | undefined {
+function find(q: Query) {
   const key = subject(q.text)
   const options = index.get(key)
   if (!options) return
@@ -347,15 +367,15 @@ function find(q: Query): Seed | undefined {
     options[0]
   )
 }
-export function entry(s: Seed): Entry {
+export function entry(s: Term): Entry {
   const { term, uf, definition, example, variants } = s
   return { term, uf, definition, example, variants }
 }
-function explain(s: Seed, to: string): Answer {
+function explain(s: Term, to: string): Answer {
   const uf = regions.get(to)!.uf
   return {
     translation: (uf !== s.uf && s.targets[uf]) || s.equivalent,
-    origin: s.uf,
+    origin: s.uf === 'BR' ? 'auto' : s.uf,
     explanation: s.definition,
     meanings: [{ term: s.term, definition: s.equivalent }],
     alternatives: s.other ? [{ term: 'Outro sentido', definition: s.other }] : [],
@@ -381,13 +401,13 @@ export function suggestion(q: Query): (Answer & { correction: string }) | undefi
   const text = subject(q.text)
   if (index.has(text) || Object.hasOwn(phrases, text)) return
   const close = (test: (form: string) => boolean) => {
-    const found = seeds.filter((s) => forms(s).some((form) => test(normalized(form))))
+    const found = entries.filter((s) => forms(s).some((form) => test(normalized(form))))
     return found.length === 1 ? found[0] : undefined
   }
   const match =
     (text.length >= 4 && close((form) => sound(form) === sound(text))) ||
     close((form) => likelyTypo(text, form)) ||
-    (text === 'largatear' && index.get('lagartear')![0])
+    (text === 'largatear' && index.get('lagartear')?.[0])
   if (match) return { ...explain(match, q.to), uncertain: true, correction: match.term }
 }
 const phrases: Record<string, [string, string, string]> = {
@@ -400,6 +420,12 @@ const phrases: Record<string, [string, string, string]> = {
   'que trem bom': ['MG', 'SP', 'Que negócio bom!'],
   'nossa, que lugar da hora': ['SP', 'RS', 'Bah, que lugar tri!'],
 }
+// O que foi criado ou alterado no painel vale mais do que qualquer exemplo do projeto.
+export function managed(q: Query): Answer | undefined {
+  const seed = find(q)
+  return seed?.mine ? explain(seed, q.to) : undefined
+}
+
 // Consulta gratuita: gíria, frase pronta ou o caminho inverso (do português comum para a gíria).
 export function lookup(q: Query): Answer | undefined {
   const seed = find(q)
@@ -410,7 +436,7 @@ export function lookup(q: Query): Answer | undefined {
   const to = regions.get(q.to)!.uf
   const phrase = Object.hasOwn(phrases, key) ? phrases[key] : undefined
   if (phrase && (!from || from === phrase[0]) && to === phrase[1]) {
-    const parts = seeds.filter((s) => s.uf === phrase[0] && containsExpression(q.text, s.term))
+    const parts = entries.filter((s) => s.uf === phrase[0] && containsExpression(q.text, s.term))
     return {
       translation: phrase[2],
       origin: phrase[0],
@@ -421,7 +447,7 @@ export function lookup(q: Query): Answer | undefined {
     }
   }
   if (from === to) return
-  const local = seeds.find((s) => s.uf === to && normalized(s.equivalent) === key)
+  const local = entries.find((s) => s.uf === to && normalized(s.equivalent) === key)
   if (local)
     return {
       translation: local.term,
@@ -441,7 +467,7 @@ export function known(text: string) {
       .normalize('NFC')
       .toLowerCase()
       .match(/\p{L}+/gu) ?? []
-  return seeds.filter((s) =>
+  return entries.filter((s) =>
     forms(s).some((form) =>
       form.length <= 3 && clean(form) !== form.toLowerCase()
         ? words.length > 1 && words.includes(form.toLowerCase())

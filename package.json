@@ -16,6 +16,7 @@
     "start": "node apps/api/dist/apps/api/src/main.js",
     "test": "npm test -w @tg/api",
     "cities": "node scripts/cities.mjs",
+    "girias": "node scripts/girias.mjs",
     "evaluate": "node --import tsx apps/api/src/evaluate.ts suite",
     "ai:test": "node --import tsx apps/api/src/evaluate.ts one",
     "dev:api": "npm run dev -w @tg/api",

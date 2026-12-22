@@ -45,7 +45,7 @@ async function main() {
     throw Error(
       'Escolha openai, claude ou gemini. Confira a chave, o modelo e os preços no .env da raiz.',
     )
-  const { db, close } = await connect(undefined, true)
+  const { db, close } = await connect()
   // Mesmo caminho do site: o que está no dicionário não consome IA.
   const core = service(db, translator(db, [model]))
   const rows = mode === 'one' ? [cases[5]] : cases

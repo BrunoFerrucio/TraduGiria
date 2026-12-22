@@ -27,7 +27,8 @@ import { rank, translator, validateOutput, parseVendor, type Model } from '../sr
 import { guard } from '../src/guard.js'
 import { recall, likelyTypo } from '../../../packages/contracts/src/memory.js'
 import { reviewed, reference } from '../src/lessons.js'
-import { lookup, seeds } from '../src/lexicon.js'
+import { forms, lookup, seeds } from '../src/lexicon.js'
+import { phraseKey } from '../../../packages/contracts/src/memory.js'
 import type { Server } from 'node:http'
 import type { Db } from 'mongodb'
 let local: MongoMemoryServer, db: Db, stop: () => Promise<void>, server: Server, url: string
@@ -579,4 +580,15 @@ test('a API valida os dois campos de um exemplo pessoal e confere se pertence à
   assert.equal(body.version, undefined)
   assert.equal(calls, n + 1)
   assert.equal(await stored(db, keyOf(query)), undefined)
+})
+
+test('nenhuma gíria do projeto se repete no mesmo estado', () => {
+  const seen = new Map<string, string>()
+  for (const s of seeds)
+    for (const key of new Set(forms(s).map(phraseKey))) {
+      const id = s.uf + ':' + key
+      assert.equal(seen.get(id), undefined, id + ' em ' + s.term + ' e ' + seen.get(id))
+      seen.set(id, s.term)
+    }
+  assert.ok(seeds.filter((s) => s.uf === 'RS').length >= 110)
 })
