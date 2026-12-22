@@ -1,0 +1,31 @@
+{
+  "name": "tradugiria",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web 'npm run dev -w @tg/api' 'npm run dev -w @tg/web'",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && npm run build -w @tg/web && npm run build -w @tg/api",
+    "start": "node apps/api/dist/apps/api/src/main.js",
+    "test": "npm test -w @tg/api",
+    "cities": "node scripts/cities.mjs",
+    "evaluate": "node --import tsx apps/api/src/evaluate.ts suite",
+    "ai:test": "node --import tsx apps/api/src/evaluate.ts one",
+    "dev:api": "npm run dev -w @tg/api",
+    "dev:web": "npm run dev -w @tg/web"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.1",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,32 @@
+# Requisições para REST Client ou importação no Postman.
+# Este identificador de teste não representa uma conta.
+@url = http://127.0.0.1:3001
+@visitor = 50eab6b6-1ed6-4580-a2cb-27dab3993d84
+
+### Conectividade e estado da IA
+GET {{url}}/health
+
+### Sem custo de IA, usando a base inicial
+POST {{url}}/api/translations
+Content-Type: application/json
+X-Visitor: {{visitor}}
+
+{"text":"Afude","from":"auto","to":"SP"}
+
+### Frase inédita. Consome IA se habilitada e não estiver em cache
+POST {{url}}/api/translations
+Content-Type: application/json
+X-Visitor: {{visitor}}
+
+{"text":"O vivente ficou faceiro com a notícia.","from":"RS","to":"SP"}
+
+### Dois contextos da capital paulista
+POST {{url}}/api/translations
+Content-Type: application/json
+X-Visitor: {{visitor}}
+
+{"text":"A reunião flopou.","from":"sp-fin","to":"sp-sul"}
+
+### Buscar verbetes
+GET {{url}}/api/dictionary?q=guri
+
