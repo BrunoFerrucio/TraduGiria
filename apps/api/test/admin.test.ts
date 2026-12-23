@@ -24,6 +24,7 @@ let calls = 0
 let verified: string[] = []
 // Pesquisa simulada: “Errada” não confere e as demais conferem.
 const fake: Scout = {
+  explain: async () => ({ ...answer, uncertain: true }),
   verify: async (entry) => {
     verified.push(entry.term)
     const wrong = entry.term.startsWith('Errada')
@@ -355,6 +356,7 @@ test('a pesquisa obriga a busca, cobra as buscas no orçamento e só aceita font
       const body = JSON.parse(String(options?.body))
       assert.equal(body.tool_choice.type, 'any')
       assert.equal(body.tools[0].max_uses, 2)
+      assert.equal(body.tools[0].allowed_domains, undefined)
       const reply = { parecer: 'certa', motivo: 'Ok.', fonte, certo: '', explicacao: 'Batida.' }
       return Response.json({
         stop_reason: 'end_turn',
@@ -371,6 +373,38 @@ test('a pesquisa obriga a busca, cobra as buscas no orçamento e só aceita font
         },
       })
     })!
+  const word = (fonte: string) =>
+    scout(db, [claude], async (_, options) => {
+      const body = JSON.parse(String(options?.body))
+      assert.equal(body.tools[0].max_uses, 1)
+      assert.ok(body.tools[0].allowed_domains.includes('dicionarioinformal.com.br'))
+      assert.ok(body.output_config.format.schema.required.includes('fonte'))
+      const reply = {
+        status: 'ok',
+        traducao: 'Enjoada',
+        explicacao: 'Quem enjoou de uma comida.',
+        outro: '',
+        uf: 'RS',
+        fonte,
+      }
+      return Response.json({
+        stop_reason: 'end_turn',
+        content: [
+          { type: 'server_tool_use' },
+          { type: 'web_search_tool_result', content: [{ url: 'https://real.com.br/' }] },
+          { type: 'text', text: JSON.stringify(reply) },
+        ],
+        usage: {
+          input_tokens: 1000,
+          output_tokens: 100,
+          server_tool_use: { web_search_requests: 1 },
+        },
+      })
+    })!.explain(q('Zumbrecada'))
+  const found = await word('https://real.com.br/')
+  assert.deepEqual([found.translation, found.origin, found.uncertain], ['Enjoada', 'auto', false])
+  // Sentido sem uma página real continua sendo palpite.
+  assert.equal((await word('https://inventada.com/')).uncertain, true)
   const start = await spent()
   assert.equal((await answer('https://real.com.br/').verify(novel)).source, 'https://real.com.br/')
   assert.equal((await spent()) - start, 1000 * 100 + 100 * 500 + 10_000_000)

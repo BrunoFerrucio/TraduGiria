@@ -6,13 +6,15 @@ import {
   type Result,
   type Example,
 } from '../../../packages/contracts/src/index.js'
-import { containsExpression } from '../../../packages/contracts/src/memory.js'
-import { collection, judge, keyOf, limited, remember, stored } from './store.js'
+import { containsExpression, phraseKey } from '../../../packages/contracts/src/memory.js'
+import { allowed, collection, judge, keyOf, limited, remember, stored } from './store.js'
 import { reviewed } from './lessons.js'
 import type { Translator } from './ai.js'
 import { guard, shared, Fault } from './guard.js'
 import { contextOf, lookup, managed, suggestion, partial } from './lexicon.js'
-import { dayMs } from './config.js'
+import { dayMs, setting } from './config.js'
+
+const searchesPerDay = setting('AI_SEARCHES_PER_DAY', 20, 60)
 
 export const unknown = (q: Pick<Query, 'from'>): Answer => ({
   translation: 'Ainda não conheço essa expressão.',
@@ -25,8 +27,8 @@ export const unknown = (q: Pick<Query, 'from'>): Answer => ({
 })
 
 // A ordem é sempre da consulta gratuita para a paga:
-// dicionário → grafia parecida → memória compartilhada → IA (uma vez por expressão).
-export function service(db: Db, ai?: Translator) {
+// dicionário → grafia parecida → memória compartilhada → IA → busca na internet (uma vez por expressão).
+export function service(db: Db, ai?: Translator, search?: Translator) {
   const pending = new Map<string, Promise<Result>>()
 
   async function ask(q: Query, voter: string, network: string, hint?: Example): Promise<Result> {
@@ -52,11 +54,30 @@ export function service(db: Db, ai?: Translator) {
     }
   }
 
+  // Sem saldo ou com a busca fora do ar, a dúvida fica como está e pode ser pesquisada depois.
+  async function lookOnline(q: Query): Promise<Result | undefined> {
+    try {
+      if (!(await allowed(db, 'busca', searchesPerDay))) return
+      const answer = await search!(q)
+      return answer.uncertain
+        ? { ...unknown(q), source: 'suggestion' }
+        : { ...answer, origin: q.from === 'auto' ? answer.origin : q.from, source: 'ai' }
+    } catch (e) {
+      console.warn('Busca na internet não concluída.', e instanceof Fault ? e.status : '')
+    }
+  }
+
   async function recallOrAsk(q: Query, voter: string, network: string): Promise<Result> {
     const context = contextOf(q)
-    const saved = await stored(db, keyOf(q), context)
+    // Só expressões curtas e públicas, sobre as quais o dicionário não sabe nada.
+    const research = !!search && !context && phraseKey(q.text).split(' ').length <= 4
+    const saved = await stored(db, keyOf(q), context, research)
     if (saved) return saved
     const result = await ask(q, voter, network)
+    if (research && result.source === 'suggestion') {
+      const found = await lookOnline(q)
+      if (found) return remember(db, q, found, context, true)
+    }
     // Respostas parciais do dicionário não ocupam o lugar de uma tradução.
     return result.source === 'dictionary' ? result : remember(db, q, result, context)
   }

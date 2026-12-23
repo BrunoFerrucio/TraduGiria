@@ -85,16 +85,25 @@ export const keyOf = (q: Query) =>
     ]),
   )
 
+const doubtMs = 7 * dayMs
 // “context” é o que o dicionário sabe hoje sobre a frase. Se mudou, vale perguntar de novo.
-export async function stored(db: Db, key: string, context?: string): Promise<Result | undefined> {
+// “research” indica que ainda dá para pesquisar uma dúvida que ficou sem pesquisa.
+export async function stored(
+  db: Db,
+  key: string,
+  context?: string,
+  research = false,
+): Promise<Result | undefined> {
   const doc = await collection(db, 'answers').findOne({
     _id: key,
     expiresAt: { $gt: new Date() },
   })
   if (!doc) return
-  // Respostas descartadas no painel não têm contexto e continuam valendo.
-  if (context !== undefined && typeof doc.context === 'string' && doc.context !== context) return
   const answer = doc.answer as Answer
+  // O que foi descartado no painel vale por mais tempo do que uma dúvida e não é refeito.
+  const doubt = answer.uncertain && doc.expiresAt.getTime() <= Date.now() + doubtMs
+  if (context !== undefined && (doc.context ?? (doubt ? undefined : context)) !== context) return
+  if (research && doubt && !doc.searched) return
   if (answer.uncertain) return { ...answer, source: 'suggestion' }
   return {
     ...answer,
@@ -115,6 +124,7 @@ export async function remember(
   q: Query,
   result: Result,
   context?: string,
+  searched = false,
 ): Promise<Result> {
   const { source, version: _, ...answer } = result
   const version = randomUUID()
@@ -124,9 +134,9 @@ export async function remember(
     {
       answer,
       version,
-      ...(context !== undefined && { context }),
+      ...(context !== undefined && { context, searched }),
       createdAt: new Date(),
-      expiresAt: new Date(Date.now() + (answer.uncertain ? 7 : 180) * dayMs),
+      expiresAt: new Date(Date.now() + (answer.uncertain ? doubtMs : 180 * dayMs)),
       ...(single && !answer.uncertain ? { term: q.text, termKey: phraseKey(q.text) } : {}),
     },
     { upsert: true },
@@ -203,4 +213,14 @@ export async function limited(db: Db, scope: string, max: number) {
   )
   if (!doc || doc.hits > max)
     throw new Fault(429, 'Muitas solicitações. Aguarde um minuto para tentar de novo.')
+}
+
+// Quantas pesquisas o público ainda pode disparar hoje.
+export async function allowed(db: Db, scope: string, max: number, now = new Date()) {
+  const doc = await collection(db, 'limits').findOneAndUpdate(
+    { _id: digest(scope + ':' + dayKey(now)) },
+    { $inc: { hits: 1 }, $setOnInsert: { expiresAt: new Date(now.getTime() + 2 * dayMs) } },
+    { upsert: true, returnDocument: 'after' },
+  )
+  return !!doc && doc.hits <= max
 }

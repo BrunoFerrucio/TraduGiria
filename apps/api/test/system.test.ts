@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
 import {
+  allowed,
   connect,
   collection,
   reserve,
@@ -549,6 +550,57 @@ test('uma gíria nova renova a resposta guardada da frase, com uma só consulta'
   } finally {
     use(seeds)
   }
+})
+test('o que a IA não conhece é pesquisado uma vez e a resposta fica guardada', async () => {
+  let asked = 0
+  let searched = 0
+  let works = true
+  const doubt = async () => {
+    asked++
+    return { ...answer, uncertain: true }
+  }
+  const core = service(db, doubt, async (query) => {
+    searched++
+    if (!works) throw Error('fora do ar')
+    return { ...answer, translation: 'Enjoada', uncertain: query.text === 'Zumbrido' }
+  })
+  const ask = (text: string) => core.translate(q(text), randomUUID(), 'busca')
+  // Uma dúvida guardada antes de existir a busca não prende a resposta.
+  const old = { ...answer, uncertain: true, source: 'suggestion' as const }
+  await remember(db, q('Zumbrecada'), old)
+  const first = await ask('Zumbrecada')
+  assert.deepEqual([first.translation, first.source], ['Enjoada', 'ai'])
+  assert.equal((await ask('Zumbrecada')).source, 'cache')
+  assert.deepEqual([asked, searched], [1, 1])
+  // Sem resultado, a dúvida é lembrada e não gera outra busca.
+  assert.match((await ask('Zumbrido')).translation, /não conheço/)
+  await ask('Zumbrido')
+  assert.deepEqual([asked, searched], [2, 2])
+  // O que o dono descartou no painel não é pesquisado de novo.
+  await remember(db, q('Zumbrota'), old)
+  await collection(db, 'answers').updateOne(
+    { _id: keyOf(q('Zumbrota')) },
+    { $set: { expiresAt: new Date(Date.now() + 180 * dayMs) } },
+  )
+  await ask('Zumbrota')
+  // Frases longas, dados pessoais e gírias do dicionário ficam fora da busca.
+  await ask('Aquela zumbrecada toda deixou todos cansados')
+  await ask('Minha zumbrecada')
+  await ask('Pechou zumbrido')
+  assert.equal(searched, 2)
+  // Se a busca falha, a próxima pergunta pode tentar de novo.
+  works = false
+  assert.match((await ask('Zumbralho')).translation, /não conheço/)
+  works = true
+  assert.equal((await ask('Zumbralho')).translation, 'Enjoada')
+  assert.equal(searched, 4)
+})
+test('as buscas do público têm limite diário', async () => {
+  const day = new Date('2030-01-01T12:00:00Z')
+  assert.equal(await allowed(db, 'teste', 2, day), true)
+  assert.equal(await allowed(db, 'teste', 2, day), true)
+  assert.equal(await allowed(db, 'teste', 2, day), false)
+  assert.equal(await allowed(db, 'teste', 2, new Date(day.getTime() + dayMs)), true)
 })
 test('levei um xixi é entendido em qualquer destino', () => {
   for (const to of ['SP', 'MG', 'BA'])

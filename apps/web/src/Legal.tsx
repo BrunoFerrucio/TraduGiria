@@ -88,8 +88,9 @@ function Privacy() {
       <p>
         Primeiro procuramos no dicionário. Se a expressão não estiver lá, o texto, as regiões e o
         contexto escolhidos podem ser enviados a um provedor de IA: Anthropic (Claude), OpenAI ou
-        Google (Gemini), conforme a configuração do serviço. Não enviamos seu IP nem o identificador
-        do navegador a eles.
+        Google (Gemini), conforme a configuração do serviço. Se a IA não conhecer uma expressão
+        curta, ela pode pesquisá-la na internet. Não enviamos seu IP nem o identificador do
+        navegador a eles.
       </p>
       <p>
         Para não repetir a consulta, a resposta pode ser guardada e mostrada a quem perguntar a

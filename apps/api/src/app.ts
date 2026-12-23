@@ -22,7 +22,7 @@ import { admin } from './admin.js'
 import { Conflict, refreshSoon } from './dictionary.js'
 export function createApp(db: Db, ai?: Translator, password = env.ADMIN_PASSWORD, scout?: Scout) {
   const api = express()
-  const core = service(db, ai)
+  const core = service(db, ai, scout?.explain)
   api.disable('x-powered-by')
   if (production) api.set('trust proxy', 1)
   const origins = (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')

@@ -9,7 +9,8 @@ A consulta vai sempre do gratuito para o pago e para no primeiro passo que respo
 1. **Dicionário** ([terms.ts](apps/api/src/terms.ts), [lexicon.ts](apps/api/src/lexicon.ts) e [lessons.ts](apps/api/src/lessons.ts)). Funciona nos dois sentidos, em qualquer região, e entende “O que significa peixada?”.
 2. **Grafia parecida.** Erros de digitação e palavras de mesmo som viram “Você quis dizer…?”.
 3. **Memória.** Cada resposta da IA é guardada por 180 dias. Caixa, espaços, pontuação final e cidade do mesmo estado não geram outra cobrança. Uma dúvida é lembrada por 7 dias. Se o dicionário aprende uma gíria que está na frase, a resposta antiga deixa de valer e a IA é consultada mais uma vez.
-4. **IA.** Uma chamada curta, só para o que nunca foi perguntado. Leva até quatro gírias do dicionário que aparecem na frase, mesmo conjugadas, no plural ou no outro gênero, com o outro sentido comum quando houver. Se o modelo não conhece o termo, o site diz que não conhece.
+4. **IA.** Uma chamada curta, só para o que nunca foi perguntado. Leva até quatro gírias do dicionário que aparecem na frase, mesmo conjugadas, no plural ou no outro gênero, com o outro sentido comum quando houver. Se o modelo não conhece o termo, o site passa para a busca.
+5. **Busca na internet.** Só para expressões de até quatro palavras que a IA não conhece, com o Claude habilitado. É uma busca por expressão, só em dicionários (a lista está em `ai.ts`), custa até cerca de US$ 0,015 e tem limite de 20 por dia (`AI_SEARCHES_PER_DAY`), dentro do orçamento diário. Só vale resposta com fonte real. Sem isso, o site diz que não conhece.
 
 O dicionário do projeto fica em `terms.ts`. O dia a dia é feito pelo painel, sem mexer em código.
 
