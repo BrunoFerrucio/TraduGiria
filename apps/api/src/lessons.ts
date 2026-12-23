@@ -13,7 +13,8 @@ import {
 
 type ReviewedExample = Example & {
   from: string
-  to: string
+  // Sem destino, vale para o país todo.
+  to?: string
   variants?: string[]
   explanation: string
   meaning: Meaning
@@ -36,7 +37,6 @@ const lessons: ReviewedExample[] = [
   },
   {
     from: 'RS',
-    to: 'SP',
     text: 'Levei um xixi',
     variants: ['Levei xixi'],
     translation: 'Levei uma bronca.',
@@ -48,7 +48,7 @@ const lessons: ReviewedExample[] = [
 function applies(q: Query, lesson: ReviewedExample) {
   return (
     (q.from === 'auto' || q.from === lesson.from || regions.get(q.from)?.uf === lesson.from) &&
-    (q.to === lesson.to || regions.get(q.to)?.uf === lesson.to)
+    (!lesson.to || q.to === lesson.to || regions.get(q.to)?.uf === lesson.to)
   )
 }
 

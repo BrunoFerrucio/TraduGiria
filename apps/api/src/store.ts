@@ -85,12 +85,15 @@ export const keyOf = (q: Query) =>
     ]),
   )
 
-export async function stored(db: Db, key: string): Promise<Result | undefined> {
+// “context” é o que o dicionário sabe hoje sobre a frase. Se mudou, vale perguntar de novo.
+export async function stored(db: Db, key: string, context?: string): Promise<Result | undefined> {
   const doc = await collection(db, 'answers').findOne({
     _id: key,
     expiresAt: { $gt: new Date() },
   })
   if (!doc) return
+  // Respostas descartadas no painel não têm contexto e continuam valendo.
+  if (context !== undefined && typeof doc.context === 'string' && doc.context !== context) return
   const answer = doc.answer as Answer
   if (answer.uncertain) return { ...answer, source: 'suggestion' }
   return {
@@ -107,7 +110,12 @@ export async function stored(db: Db, key: string): Promise<Result | undefined> {
 }
 
 // Uma dúvida também é lembrada, por menos tempo, para não ser cobrada a cada tentativa.
-export async function remember(db: Db, q: Query, result: Result): Promise<Result> {
+export async function remember(
+  db: Db,
+  q: Query,
+  result: Result,
+  context?: string,
+): Promise<Result> {
   const { source, version: _, ...answer } = result
   const version = randomUUID()
   const single = /^[\p{L}'’-]+(?: [\p{L}'’-]+){0,2}$/u.test(q.text)
@@ -116,6 +124,7 @@ export async function remember(db: Db, q: Query, result: Result): Promise<Result
     {
       answer,
       version,
+      ...(context !== undefined && { context }),
       createdAt: new Date(),
       expiresAt: new Date(Date.now() + (answer.uncertain ? 7 : 180) * dayMs),
       ...(single && !answer.uncertain ? { term: q.text, termKey: phraseKey(q.text) } : {}),

@@ -174,6 +174,6 @@ export const discard = (db: Db, key: string) =>
         answer: unknown({ from: 'auto' }),
         expiresAt: new Date(Date.now() + 180 * dayMs),
       },
-      $unset: { term: '', termKey: '', approved: '', contested: '' },
+      $unset: { term: '', termKey: '', context: '', approved: '', contested: '' },
     },
   )

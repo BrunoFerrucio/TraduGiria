@@ -459,6 +459,53 @@ export function lookup(q: Query): Answer | undefined {
     }
 }
 
+// Verbos irregulares comuns em expressões: “dar uma banda” também é “deu uma banda”.
+const irregular: Record<string, RegExp> = {
+  dar: /^(?:da|das|dou|dao|dei|deu|deram|dava|davam|dando|dado)$/,
+  estar: /^(?:esta|estou|estao|ta|to|tao|tava|tavam|estava|estavam|estive|esteve)$/,
+  fazer: /^(?:faz|faco|fazem|fiz|fez|fizeram|fazia|faziam|fazendo|feito)$/,
+  ter: /^(?:tem|tenho|tive|teve|tiveram|tinha|tinham|tendo|tido)$/,
+}
+const past: Record<string, string> = {
+  ar: 'ei|ou|amos|aram|ava|avam|ando|arei|ara|aria',
+  er: 'i|eu|emos|eram|ia|iam|endo|erei|era|eria',
+  ir: 'i|iu|imos|iram|ia|iam|indo|irei|ira|iria',
+}
+const present: Record<string, string> = {
+  ar: 'o|a|as|am|e|es|em|ado',
+  er: 'o|e|es|em|a|am|ido',
+  ir: 'o|e|es|em|a|am|ido',
+}
+// A mesma palavra conjugada, no plural ou no outro gênero. Um verbo sozinho não aceita
+// terminações curtas, que também formam substantivos.
+function inflects(word: string, base: string, alone: boolean) {
+  if (word === base) return true
+  if (irregular[base]) return !alone && irregular[base].test(word)
+  const verb = base.match(/^([a-z]{3,})([aei]r)$/)
+  if (verb) {
+    const root = verb[1].replace(/c$/, '(?:c|qu)').replace(/g$/, 'gu?')
+    const endings = past[verb[2]] + (alone ? '' : '|' + present[verb[2]])
+    return new RegExp(`^${root}(?:${endings})$`).test(word)
+  }
+  const singular = (s: string) => (s.length >= 5 ? s.replace(/s$/, '') : s)
+  const neutral = (s: string) =>
+    singular(s).replace(/((?:ad|id|ud|eir|os|ent)[oa])$/, (x) => x.slice(0, -1))
+  return base.length >= 4 && neutral(word) === neutral(base)
+}
+const tokens = (text: string) => clean(text).match(/[\p{L}\p{N}]+/gu) ?? []
+function containsInflected(words: string[], expression: string) {
+  const part = tokens(expression)
+  if (!part.length) return false
+  return words.some((_, i) => {
+    const slice = words.slice(i, i + part.length)
+    return (
+      slice.length === part.length &&
+      slice.some((word, j) => word !== part[j]) &&
+      slice.every((word, j) => inflects(word, part[j], part.length === 1))
+    )
+  })
+}
+
 // Gírias conhecidas dentro de uma frase. Servem de referência para a IA.
 // Em palavras curtas o acento decide: “nó” e “sô” são gírias, “no” e “só” não.
 export function known(text: string) {
@@ -467,14 +514,45 @@ export function known(text: string) {
       .normalize('NFC')
       .toLowerCase()
       .match(/\p{L}+/gu) ?? []
+  const plain = tokens(text)
   return entries.filter((s) =>
     forms(s).some((form) =>
       form.length <= 3 && clean(form) !== form.toLowerCase()
         ? words.length > 1 && words.includes(form.toLowerCase())
-        : containsExpression(text, form),
+        : containsExpression(text, form) ||
+          // Palavra solta com sentido comum só vale como está escrita: “parado” não é “parada”.
+          (!(s.other && !form.trim().includes(' ')) && containsInflected(plain, form)),
     ),
   )
 }
+
+// O que o dicionário já sabe sobre a frase, pronto para a IA: [gíria, sentido, estado, outro sentido?].
+// Sai de graça da memória e evita que a IA adivinhe ou precise pesquisar.
+export function references(q: Query, example?: string) {
+  const from = regions.get(q.from)?.uf
+  const covered = (text: string, s: Term) =>
+    containsExpression(text, s.term) || containsInflected(tokens(text), s.term)
+  const size = (s: Term) => tokens(s.term).length
+  const found = known(q.text)
+    .filter((s) => !(example && covered(example, s)))
+    // “Parada” ou “tema” só são gíria para quem fala daquele estado.
+    .filter((s) => !s.other || !from || s.uf === from || s.uf === 'BR')
+  return (
+    found
+      // “De marola” já explica a “marola” da frase.
+      .filter((s) => !found.some((longer) => containsExpression(longer.term, s.term)))
+      // As gírias da origem escolhida vêm primeiro. Depois, as expressões mais completas.
+      .sort((a, b) => Number(b.uf === from) - Number(a.uf === from) || size(b) - size(a))
+      .slice(0, 4)
+      .map((s) => [s.term, s.equivalent, s.uf, ...(s.other ? [s.other] : [])])
+  )
+}
+// Muda quando o dicionário aprende algo sobre a frase. Uma resposta antiga deixa então de valer.
+export const contextOf = (q: Query) =>
+  references({ ...q, text: q.text.toLowerCase() })
+    .map((r) => r.join('|'))
+    .sort()
+    .join('\n')
 
 // Quando o provedor está indisponível, explicar só os trechos reconhecidos.
 // Uma explicação parcial não vira uma tradução confirmada no cache.

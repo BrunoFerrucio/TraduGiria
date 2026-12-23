@@ -27,7 +27,7 @@ import { rank, translator, validateOutput, parseVendor, type Model } from '../sr
 import { guard } from '../src/guard.js'
 import { recall, likelyTypo } from '../../../packages/contracts/src/memory.js'
 import { reviewed, reference } from '../src/lessons.js'
-import { forms, lookup, seeds } from '../src/lexicon.js'
+import { contextOf, forms, lookup, references, seeds, use } from '../src/lexicon.js'
 import { phraseKey } from '../../../packages/contracts/src/memory.js'
 import type { Server } from 'node:http'
 import type { Db } from 'mongodb'
@@ -479,8 +479,13 @@ test('o pedido à IA leva a gíria conhecida, sem campos vazios nem palavras com
     const body = JSON.parse(String(options?.body))
     const user = JSON.parse(body.messages[0].content)
     assert.deepEqual(user.referencias, [
-      ['Pechada', 'Batida', 'RS'],
-      ['Peixada', 'Ensopado de peixe', 'CE'],
+      ['Pechada', 'Batida', 'RS', 'Escrito “peixada”, também é o prato feito com peixe.'],
+      [
+        'Peixada',
+        'Ensopado de peixe',
+        'CE',
+        'No Rio Grande do Sul, “pechada” soa igual e quer dizer batida de carro.',
+      ],
     ])
     assert.deepEqual(Object.keys(user), ['texto', 'destino', 'referencias'])
     assert.ok(body.system.length < 1200)
@@ -491,6 +496,64 @@ test('o pedido à IA leva a gíria conhecida, sem campos vazios nem palavras com
     })
   })
   await ai(q('Deu uma peixada só no centro'))
+})
+test('a referência reconhece a gíria conjugada, no plural ou no outro gênero', () => {
+  const found = (text: string, extra = {}) => references(q(text, extra)).map((r) => r[0])
+  assert.deepEqual(found('Ele pechou o carro'), ['Pechar'])
+  assert.deepEqual(found('Os guris saíram'), ['Guri'])
+  assert.deepEqual(found('Estou atucanada'), ['Atucanado'])
+  assert.deepEqual(found('Deu uma banda no centro'), ['Dar uma banda'])
+  for (const text of [
+    'O preço das casas subiu muito',
+    'O pessoal ficou parado na fila',
+    'Fui ao banco pagar a conta de luz',
+    'Preciso buscar os documentos no trabalho',
+    'Eles andaram pela praia e tomaram sorvete',
+  ])
+    assert.deepEqual(found(text), [], text)
+})
+test('uma gíria nova renova a resposta guardada da frase, com uma só consulta', async () => {
+  const blank = { definition: 'Teste.', example: '', variants: [], other: '', targets: {} }
+  const add = (term: string, equivalent: string, uf: string, other = '') => ({
+    ...blank,
+    uf,
+    term,
+    equivalent,
+    other,
+  })
+  let asked = 0
+  const core = service(db, async (query) => {
+    asked++
+    return { ...answer, uncertain: !contextOf(query) }
+  })
+  const ask = (text: string) => core.translate(q(text), 'contexto-' + text, 'contexto')
+  const phrase = 'A guria tomou um zumbalé da chefe'
+  const other = 'Que zoeira xiporofla'
+  try {
+    use([])
+    assert.equal((await ask(phrase)).uncertain, true)
+    assert.equal((await ask(other)).uncertain, true)
+    assert.equal((await ask(phrase)).uncertain, true)
+    assert.equal(asked, 2)
+    use([add('Tomar um zumbalé', 'Levar uma bronca', 'RS'), add('Zumbalé', 'Bronca', 'RS')])
+    // A expressão completa dispensa a palavra solta.
+    assert.deepEqual(references(q(phrase)), [['Tomar um zumbalé', 'Levar uma bronca', 'RS']])
+    assert.equal((await ask(phrase)).uncertain, false)
+    assert.equal((await ask(phrase)).source, 'cache')
+    // Frases sem a gíria nova continuam na memória.
+    await ask(other)
+    assert.equal(asked, 3)
+    // Uma gíria nacional vale para qualquer origem escolhida.
+    use([add('Zumbalé', 'Bronca', 'BR', 'Também é uma dança.')])
+    assert.equal(references(q(phrase, { from: 'MG' })).length, 1)
+  } finally {
+    use(seeds)
+  }
+})
+test('levei um xixi é entendido em qualquer destino', () => {
+  for (const to of ['SP', 'MG', 'BA'])
+    assert.equal(reviewed(q('Levei um xixi', { to }))?.translation, 'Levei uma bronca.')
+  assert.equal(reviewed(q('Levei um xixi', { from: 'MG' })), undefined)
 })
 test('devolver o próprio termo não conta como tradução', () => {
   const echo = JSON.stringify({ ...reply, traducao: 'Xiporoflo' })

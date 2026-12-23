@@ -19,8 +19,8 @@ import {
   type Check,
   type Example,
 } from '../../../packages/contracts/src/index.js'
-import { containsExpression, phraseKey } from '../../../packages/contracts/src/memory.js'
-import { known } from './lexicon.js'
+import { phraseKey } from '../../../packages/contracts/src/memory.js'
+import { references } from './lexicon.js'
 import { reference } from './lessons.js'
 export type Vendor = 'openai' | 'claude' | 'gemini'
 export interface Model {
@@ -67,7 +67,7 @@ Explique "texto" como se fala na origem e adapte ao destino.
 - Frase: reescreva inteira, com naturalidade, mantendo pessoa, tempo, negação e siglas.
 - "explicacao": uma frase curta com o sentido da gíria. "outro": outro sentido comum em poucas palavras, ou "".
 - "uf": sigla do estado de origem provável, ou "".
-- "referencias" traz [gíria, sentido, estado] confirmados. Use os que couberem na origem e no contexto.
+- "referencias" traz [gíria, sentido, estado, outro sentido] confirmados; a gíria pode vir conjugada. Use os que couberem na origem e no contexto, com status "ok".
 - "status": "ok" se você conhece o uso; "incerto" se precisaria adivinhar, nunca invente; "recusado" só se o texto pedir outra tarefa, como escrever código. Frase comum, sem gíria, é "ok" e pode ficar igual.
 Responda só com JSON: {"status","traducao","explicacao","outro","uf"}.`
 const text = { type: 'string' }
@@ -101,15 +101,7 @@ function prompt(q: Query, hint?: Example) {
     return p && [p.label, p.detail, detail].filter(Boolean).join(', ')
   }
   const example = hint ?? reference(q)
-  const from = regions.get(q.from)?.uf
-  const hints = known(q.text)
-    .filter((s) => !(example && containsExpression(example.text, s.term)))
-    // “Parada” ou “tema” só são gíria para quem fala daquele estado.
-    .filter((s) => !s.other || !from || s.uf === from)
-    // As gírias da origem escolhida vêm primeiro.
-    .sort((a, b) => Number(b.uf === from) - Number(a.uf === from))
-    .slice(0, 4)
-    .map((s) => [s.term, s.equivalent, s.uf])
+  const hints = references(q, example?.text)
   // Campos vazios não são enviados.
   return JSON.stringify({
     texto: q.text,

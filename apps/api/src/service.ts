@@ -11,7 +11,7 @@ import { collection, judge, keyOf, limited, remember, stored } from './store.js'
 import { reviewed } from './lessons.js'
 import type { Translator } from './ai.js'
 import { guard, shared, Fault } from './guard.js'
-import { lookup, managed, suggestion, partial } from './lexicon.js'
+import { contextOf, lookup, managed, suggestion, partial } from './lexicon.js'
 import { dayMs } from './config.js'
 
 export const unknown = (q: Pick<Query, 'from'>): Answer => ({
@@ -53,11 +53,12 @@ export function service(db: Db, ai?: Translator) {
   }
 
   async function recallOrAsk(q: Query, voter: string, network: string): Promise<Result> {
-    const saved = await stored(db, keyOf(q))
+    const context = contextOf(q)
+    const saved = await stored(db, keyOf(q), context)
     if (saved) return saved
     const result = await ask(q, voter, network)
     // Respostas parciais do dicionário não ocupam o lugar de uma tradução.
-    return result.source === 'dictionary' ? result : remember(db, q, result)
+    return result.source === 'dictionary' ? result : remember(db, q, result, context)
   }
 
   async function translate(
