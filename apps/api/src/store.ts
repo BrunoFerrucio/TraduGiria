@@ -19,14 +19,16 @@ export async function connect(uri = env.MONGODB_URI) {
   let closeLocal = async () => {}
   if (!uri) {
     if (production) throw Error('Configure MONGODB_URI em produção.')
-    const { MongoMemoryServer } = await import('mongodb-memory-server-core')
+    // Só existe em desenvolvimento. O nome em variável deixa a API compilar sem ele em produção.
+    const local: string = 'mongodb-memory-server-core'
+    const { MongoMemoryServer } = await import(local)
     // As gírias do painel e o orçamento da IA sobrevivem a uma reinicialização.
     const dbPath = resolve(root, '.cache/mongo')
     await mkdir(dbPath, { recursive: true, mode: 0o700 })
     const tmp = await MongoMemoryServer.create({
       instance: { ip: '127.0.0.1', dbPath, storageEngine: 'wiredTiger' },
     })
-    uri = tmp.getUri()
+    uri = tmp.getUri() as string
     closeLocal = async () => {
       await tmp.stop()
     }

@@ -3,8 +3,16 @@ services:
     name: tradugiria-api
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev && npm run build -w @tg/api
-    startCommand: npm start
+    rootDir: apps/api
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/contracts/**
+        - package.json
+        - package-lock.json
+        - tsconfig.json
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
