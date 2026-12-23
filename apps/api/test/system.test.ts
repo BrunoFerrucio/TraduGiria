@@ -1,5 +1,6 @@
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { MongoMemoryServer } from 'mongodb-memory-server-core'
 import {
@@ -29,6 +30,7 @@ import { guard } from '../src/guard.js'
 import { recall, likelyTypo } from '../../../packages/contracts/src/memory.js'
 import { reviewed, reference } from '../src/lessons.js'
 import { contextOf, forms, lookup, references, seeds, use } from '../src/lexicon.js'
+import { featured } from '../../web/src/featured.js'
 import { phraseKey } from '../../../packages/contracts/src/memory.js'
 import type { Server } from 'node:http'
 import type { Db } from 'mongodb'
@@ -695,6 +697,17 @@ test('a API valida os dois campos de um exemplo pessoal e confere se pertence à
   assert.equal(body.version, undefined)
   assert.equal(calls, n + 1)
   assert.equal(await stored(db, keyOf(query)), undefined)
+})
+
+test('toda gíria em destaque tem desenho e é traduzida pelo dicionário', () => {
+  assert.equal(featured.length, 30)
+  assert.equal(new Set(featured.map((x) => x.term)).size, 30)
+  for (const { term, uf, art, state } of featured) {
+    assert.ok(state, term)
+    assert.equal(lookup(q(term, { from: uf }))?.origin, uf, term)
+    const file = new URL('../../web/public' + art, import.meta.url)
+    assert.match(readFileSync(file, 'utf8'), /viewBox="0 0 550 245"/, term)
+  }
 })
 
 test('nenhuma gíria do projeto se repete no mesmo estado', () => {

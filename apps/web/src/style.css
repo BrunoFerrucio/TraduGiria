@@ -397,6 +397,7 @@ footer span {
 }
 .feature-text {
   padding: 29px 0 27px 36px;
+  max-width: 52%;
   position: relative;
   z-index: 1;
 }
@@ -433,6 +434,7 @@ footer span {
   font-size: 15px;
   line-height: 1.65;
   letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 .quote {
   color: #696081;
@@ -943,6 +945,7 @@ footer span {
   }
   .feature-text {
     padding: 23px 17px 0;
+    max-width: none;
   }
   .feature {
     display: block;
@@ -964,7 +967,7 @@ footer span {
     display: block;
     width: 100%;
     height: auto;
-    margin: -15px 0 0 auto;
+    margin: 6px 0 0 auto;
     max-height: 198px;
   }
   .details {

@@ -46,6 +46,7 @@ import { api, read, write, prepend, keyOf, type Item } from './client'
 import { Region } from './Region'
 import { Teach } from './Teach'
 import { Suggest, type Draft } from './Suggest'
+import { pick } from './featured'
 
 // O painel só é baixado por quem abre /admin.
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })))
@@ -85,6 +86,7 @@ function Icon({
 }
 function App() {
   const [page, setPage] = useState<Page>('Tradutor')
+  const [highlight] = useState(pick)
   const [q, setQ] = useState<Query>(initial),
     [result, setResult] = useState<Result>(),
     [error, setError] = useState(''),
@@ -569,19 +571,21 @@ function App() {
                   <Sparkles size={16} /> Gíria em destaque
                 </div>
                 <div className="featured-term">
-                  <h2>Lagartear</h2>
-                  <span>Rio Grande do Sul</span>
+                  <h2>{highlight.term}</h2>
+                  <span>{highlight.state}</span>
                 </div>
-                <p>Ficar ao sol para se aquecer ou descansar.</p>
-                <div className="quote">“Vamos lagartear depois do almoço?”</div>
-                <button onClick={() => useTerm('Lagartear', 'RS')} className="link">
+                <p>{highlight.definition}</p>
+                <div className="quote">“{highlight.example}”</div>
+                <button onClick={() => useTerm(highlight.term, highlight.uf)} className="link">
                   Traduzir expressão <ArrowRight size={16} />
                 </button>
               </div>
               <img
                 className="art"
-                alt="Lagarto de óculos de sol descansando em uma pedra"
-                src="/lagartear.svg"
+                alt={highlight.alt}
+                src={highlight.art}
+                // Sem o desenho, o texto e o botão continuam no lugar.
+                onError={(e) => e.currentTarget.style.setProperty('display', 'none')}
               />
             </section>
           </>

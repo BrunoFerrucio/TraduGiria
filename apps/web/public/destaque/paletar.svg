@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 245" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="day" x2="0" y2="1"><stop stop-color="#FFCA51"/><stop offset="1" stop-color="#FFED97"/></linearGradient>
+<g id="leaf"><path d="M0 0Q-43-42-10-94Q23-45 0 0" fill="currentColor"/><path d="M0 0Q-14-41-10-82" stroke="#211956" stroke-width="2" opacity=".65"/></g>
+<path id="star" fill="currentColor" d="M0-11Q2-1 9 0Q1 2 0 11Q-2 1-9 0Q-1-2 0-11"/>
+</defs>
+<circle cx="357" cy="128" r="99" fill="url(#day)"/><path d="M355 7v10m45 11 7-15m31 38 13-13m-168 6-12-14m41-6-4-11m-55 66-15-7m216 11 18-5" stroke="#f5a930" stroke-width="4"/><path d="M66 215c44-20 67-25 91-22 43 6 70-47 110-43 119 12 130 41 191-10 41-35 53-33 106-22v130H30" fill="#d5c9ff"/><path d="M314 198q120-90 177-54t99 21v89H47q137-24 267-56" fill="#baa8fa"/><path fill="#fff" d="M95 109h124q-2-10-20-10-6-17-26-14-18-26-39 6-18-2-24 11-15 0-15 7M392 105h128q-9-11-23-10-10-24-30-16-22-15-42 10-29 3-33 16"/><use href="#star" x="103" y="66" color="#8c66ef"/><use href="#star" x="76" y="169" color="#997bf2"/><use href="#star" x="527" y="31" color="#fff"/><use href="#star" x="175" y="138" color="#fff"/><use href="#star" x="455" y="60" color="#fff"/><g transform="translate(486 246)"><use href="#leaf" color="#247460" transform="rotate(-24) scale(1.1)"/><use href="#leaf" color="#3daf71" transform="rotate(12) scale(1.35)"/><use href="#leaf" color="#68ce7c" transform="rotate(45) scale(1.2)"/><use href="#leaf" color="#86da78" transform="rotate(-50) scale(.8)"/></g><g transform="translate(135 266)"><use href="#leaf" color="#41ae78" transform="rotate(-64) scale(1.1)"/><use href="#leaf" color="#86da78" transform="rotate(-31) scale(1.1)"/><use href="#leaf" color="#247460" transform="rotate(4) scale(1.25)"/><use href="#leaf" color="#69c966" transform="rotate(27) scale(1.05)"/></g>
+<path d="M111 247Q148 199 209 192Q320 172 430 192Q477 196 498 251Z" fill="#9781ee" stroke="#352468" stroke-width="3"/><path d="M140 226q28-29 72-32Q320 175 428 194q44 4 60 35-48-21-112-8l-63 9-96-6Z" fill="#c8baff"/><path d="M196 236h12m8-6h14m180 8h12m8-6h10" stroke="#6547bc" stroke-width="3"/>
+<g stroke="#243654" stroke-width="3.3">
+<ellipse cx="326" cy="206" rx="110" ry="8" fill="#694fd4" opacity=".47" stroke="none"/>
+<path d="M250 176v26h28v-22m84-2v24h28v-28" fill="#64dc87"/>
+<path d="M232 178q88 18 176-4-4-14-12-20H244Z" fill="#c9f48e"/><path d="M404 172q20 2 26 14-18 4-32-4Z" fill="#64dc87"/>
+<path d="M240 164c4-54 38-80 82-80s76 28 80 78q-80 20-162 2Z" fill="#8a5434"/>
+<path d="M286 112l36-16 34 16-4 34-32 14-32-14Zm36-16V86m-36 26-22-10m92 10 20-10m-24 44 28 16m-92-16-34 14m66 0v12" stroke-width="2.8"/><path d="M290 114l32-14 30 14-4 30-28 12-28-12Z" fill="#c98a58" stroke="none"/><path d="M286 112l36-16 34 16-4 34-32 14-32-14Z" stroke-width="2.8"/>
+<path d="M322 42h58q12 0 12 12v44q0 10-12 10h-58q-10 0-10-10V54q0-12 10-12Z" fill="#ff7d5c"/><path d="M328 76h46v32h-46Z" fill="#ffb39e"/><path d="M312 60h80M351 76v8" /><path d="M306 28h90q8 0 8 8t-8 8h-90q-8 0-8-8t8-8Z" fill="#8c66ef"/><path d="M316 28v16m70-16v16" stroke="#ffca51" stroke-width="5"/>
+<path d="M250 170q-24-8-22-50" stroke-width="30"/><path d="M250 170q-24-8-22-50" stroke="#64dc87" stroke-width="23.5"/>
+<path d="M188 102c0-26 18-38 40-38s36 14 36 36-16 36-40 34-36-12-36-32Z" fill="#64dc87"/>
+<path d="M184 84q36-46 82-6-40-6-82 6Z" fill="#ffca51"/><path d="M168 90q50-20 104-10" stroke-width="7"/><path d="M168 90q50-20 104-10" stroke="#ffca51" stroke-width="2.5"/>
+<circle cx="206" cy="102" r="5.5" fill="#232045" stroke="none"/><circle cx="207.7" cy="100.1" r="1.9" fill="#fff" stroke="none"/><path d="M194 118q12 10 24 2"/><circle cx="226" cy="114" r="6" fill="#ff8f8f" opacity=".6" stroke="none"/>
+<path d="M176 96V204" stroke-width="8"/><path d="M176 96V204" stroke="#c98a58" stroke-width="3"/><path d="M176 148q26 8 60 24" stroke-width="14"/><path d="M176 148q26 8 60 24" stroke="#64dc87" stroke-width="8"/>
+<path d="M280 60q-10-6-4-14 8 4 4 14Z" fill="#7cc4f2" stroke-width="2.4"/>
+</g>
+</svg>
